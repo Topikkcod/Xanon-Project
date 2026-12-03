@@ -1,0 +1,85 @@
+package com.xanon.app
+
+import android.app.Activity
+import android.os.Bundle
+import android.graphics.Color
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import kotlin.concurrent.thread
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var isExecuting = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(8, 7, 14)
+        window.navigationBarColor = Color.rgb(8, 7, 14)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        web = WebView(this)
+        web.setBackgroundColor(Color.rgb(8, 7, 14))
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.webChromeClient = WebChromeClient()
+        web.webViewClient = WebViewClient()
+        
+        // Jembatan dari HTML ke Kotlin
+        web.addJavascriptInterface(WebAppInterface(), "Android")
+        web.loadUrl("file:///android_asset/index.html")
+        setContentView(web)
+    }
+
+    inner class WebAppInterface {
+        @JavascriptInterface
+        fun checkPairStatus(): String {
+            // Cek apakah folder auth_info (session WA) udah ada
+            val hasSession = java.io.File(filesDir, "auth_info").exists() 
+            
+            if (hasSession) {
+                return "{\"paired\": true, \"senderName\": \"Privat 1\", \"globalCount\": 0}"
+            }
+            return "{\"paired\": false, \"senderName\": \"Privat 0\", \"globalCount\": 0}"
+        }
+
+        @JavascriptInterface
+        fun executeBug(phone: String, mode: String): String {
+            if (isExecuting) return "{\"success\":false, \"error\":\"Sedang berjalan!\"}"
+            isExecuting = true
+            
+            thread {
+                var count = 0
+                val maxSpam = 99999999 
+                
+                // Loop Eksekusi ke API (Bisa lu sesuaikan ke link Render atau IP lokal lu)
+                while (count < maxSpam && isExecuting) {
+                    try {
+                        // Di sini tempat HTTP Request ke server Node.js lu
+                        // Contoh: nembak ke http://127.0.0.1:3000/send-bug?phone=$phone&type=$mode
+                        count++
+                        Thread.sleep(4) 
+                    } catch (e: Exception) {
+                        break
+                    }
+                }
+                isExecuting = false
+            }
+            return "{\"success\":true, \"message\":\"Eksekusi dimulai!\"}"
+        }
+    }
+    
+    // Pas aplikasi dibuka atau balik dari background, cek status pairing
+    override fun onResume() {
+        super.onResume()
+        web.post {
+            web.evaluateJavascript("""
+                var status = Android.checkPairStatus();
+                var json = JSON.parse(status);
+                updatePairStatus(json.paired);
+            """, null)
+        }
+    }
+}
